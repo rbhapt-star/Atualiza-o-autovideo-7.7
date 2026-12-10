@@ -20,7 +20,13 @@ jobs:
           echo "Usando: $ZIP"
           mkdir -p projeto
           unzip -q "$ZIP" -d projeto
-          DIR=$(dirname "$(find projeto -name settings.gradle.kts | head -n1)")
+          SETTINGS_FILE=$(find projeto \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Erro: settings.gradle ou settings.gradle.kts não encontrado no ZIP."
+            find projeto -maxdepth 3
+            exit 1
+          fi
+          DIR=$(dirname "$SETTINGS_FILE")
           echo "Projeto em: $DIR"
           echo "PROJETO_DIR=$DIR" >> "$GITHUB_ENV"
           find "$DIR" -maxdepth 2 | sort
@@ -31,18 +37,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build debug APK
         working-directory: ${{ env.PROJETO_DIR }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Localizar APK
+        run: |
+          APK_PATH=$(find "${{ env.PROJETO_DIR }}" -path "*/build/outputs/apk/debug/*.apk" | head -n1)
+          if [ -z "$APK_PATH" ]; then
+            echo "Erro: Nenhum APK debug encontrado."
+            exit 1
+          fi
+          echo "APK encontrado em: $APK_PATH"
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AutoVideo-debug-apk
-          path: ${{ env.PROJETO_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
+          
