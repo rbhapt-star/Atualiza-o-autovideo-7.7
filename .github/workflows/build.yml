@@ -1,29 +1,29 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+name: Build APK
 
-android {
-    namespace = "com.compraclique.autovideo"
-    compileSdk = 34
+on:
+  workflow_dispatch:
+  push:
 
-    defaultConfig {
-        applicationId = "com.compraclique.autovideo"
-        minSdk = 24
-        targetSdk = 34
-        versionCode = 1
-        versionName = "3.5"
-    }
+permissions:
+  contents: read
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-kotlin {
-    jvmToolchain(17)
-}
+      - name: Descompactar projeto
+        run: |
+          ZIP=$(ls *.zip | head -n1)
+          echo "Usando: $ZIP"
+          mkdir -p projeto
+          unzip -q "$ZIP" -d projeto
+          DIR=$(dirname "$(find projeto -name settings.gradle.kts | head -n1)")
+          echo "Projeto em: $DIR"
+          echo "PROJETO_DIR=$DIR" >> "$GITHUB_ENV"
+          find "$DIR" -maxdepth 2 | sort
 
-dependencies {
-}
+      - name: Set up JDK 17
+        uses: actions/se
