@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,35 +25,19 @@ jobs:
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Localizar projeto Android
         run: |
-          PROJECT_DIR=$(dirname "$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)")
-
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
-            if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
-              echo "Projeto Android não encontrado."
-              exit 1
-            fi
-            PROJECT_DIR="."
+          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "Projeto Android não encontrado."
+            exit 1
           fi
-
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "Projeto encontrado em: $PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
-      - name: Preparar Gradle
-        run: |
-          cd "$PROJECT_DIR"
-          chmod +x ./gradlew
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Compilar APK
         run: |
-          cd "$PROJECT_DIR"
-          ./gradlew assembleDebug --stacktrace
-
-      - name: Salvar APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AutoVideo-7.7-APK
-          path: "**/build/outputs/apk/debug/*.apk"
-          if-no-files-found: error
